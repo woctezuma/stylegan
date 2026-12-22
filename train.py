@@ -7,6 +7,7 @@
 
 """Main entry point for training StyleGAN and ProGAN networks."""
 
+import argparse
 import copy
 import dnnlib
 from dnnlib import EasyDict
@@ -188,6 +189,16 @@ if 0:
 # Calls the function indicated by 'train' using the selected options.
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--resume-run-id', default=None, help='Override config.resume_run_id for this run: run ID or network pkl to resume training from, "none" = start from scratch.')
+    parser.add_argument('--resume-kimg', type=float, default=None, help='Override config.resume_kimg for this run: assumed training progress at the beginning, in thousands of images.')
+    args = parser.parse_args()
+
+    if args.resume_run_id is not None:
+        train.resume_run_id = None if args.resume_run_id.lower() == 'none' else args.resume_run_id
+    if args.resume_kimg is not None:
+        train.resume_kimg = args.resume_kimg
+
     kwargs = EasyDict(train)
     kwargs.update(G_args=G, D_args=D, G_opt_args=G_opt, D_opt_args=D_opt, G_loss_args=G_loss, D_loss_args=D_loss)
     kwargs.update(dataset_args=dataset, sched_args=sched, grid_args=grid, metric_arg_list=metrics, tf_config=tf_config)
