@@ -107,6 +107,20 @@ def training_schedule(
     return s
 
 #----------------------------------------------------------------------------
+# Persistent wallclock time accounting across resumed runs.
+
+def load_total_time(run_dir):
+    state_file = os.path.join(run_dir, 'total_time.txt')
+    if os.path.isfile(state_file):
+        with open(state_file, 'rt') as f:
+            return float(f.read().strip())
+    return 0.0
+
+def save_total_time(run_dir, total_time):
+    with open(os.path.join(run_dir, 'total_time.txt'), 'wt') as f:
+        f.write('%.1f\n' % total_time)
+
+#----------------------------------------------------------------------------
 # Main training script.
 
 def training_loop(
@@ -131,12 +145,13 @@ def training_loop(
     drange_net              = [-1,1],   # Dynamic range used when feeding image data to the networks.
     image_snapshot_ticks    = 1,        # How often to export image snapshots?
     network_snapshot_ticks  = 1,        # How often to export network snapshots?
+    metric_snapshot_ticks   = 1,        # How often to run metrics? Requires network snapshots.
     save_tf_graph           = False,    # Include full TensorFlow computation graph in the tfevents file?
     save_weight_histograms  = False,    # Include weight histograms in the tfevents file?
-    resume_run_id           = 'results/00009-sgan-steam-1gpu',  # Run ID or network pkl to resume training from, None = start from scratch.
+    resume_run_id           = None,     # Run ID or network pkl to resume training from, None = start from scratch.
     resume_snapshot         = None,     # Snapshot index to resume training from, None = autodetect.
-    resume_kimg             = 3524.0,      # Assumed training progress at the beginning. Affects reporting and training schedule.
-    resume_time             = 0.0):     # Assumed wallclock time at the beginning. Affects reporting.
+    resume_kimg             = None,     # Training progress at the beginning. Affects reporting and training schedule. None = derive from the snapshot filename.
+    resume_time             = None):    # Wallclock time at the beginning. Affects reporting. None = read total_time.txt from the previous run dir.
 
     # Initialize dnnlib and TensorFlow.
     ctx = dnnlib.RunContext(submit_config, train)
@@ -151,11 +166,17 @@ def training_loop(
             network_pkl = misc.locate_network_pkl(resume_run_id, resume_snapshot)
             print('Loading networks from "%s"...' % network_pkl)
             G, D, Gs = misc.load_pkl(network_pkl)
+            if resume_kimg is None:
+                resume_kimg = misc.get_kimg_from_network_pkl(network_pkl)
+            if resume_time is None:
+                resume_time = load_total_time(os.path.dirname(network_pkl))
         else:
             print('Constructing networks...')
             G = tflib.Network('G', num_channels=training_set.shape[0], resolution=training_set.shape[1], label_size=training_set.label_size, **G_args)
             D = tflib.Network('D', num_channels=training_set.shape[0], resolution=training_set.shape[1], label_size=training_set.label_size, **D_args)
             Gs = G.clone('Gs')
+            resume_kimg = 0.0
+            resume_time = 0.0
     G.print_layers(); D.print_layers()
 
     print('Building TensorFlow graph...')
@@ -261,7 +282,10 @@ def training_loop(
             if cur_tick % network_snapshot_ticks == 0 or done or cur_tick == 1:
                 pkl = os.path.join(submit_config.run_dir, 'network-snapshot-%06d.pkl' % (cur_nimg // 1000))
                 misc.save_pkl((G, D, Gs), pkl)
-                metrics.run(pkl, run_dir=submit_config.run_dir, num_gpus=submit_config.num_gpus, tf_config=tf_config)
+                if cur_tick % metric_snapshot_ticks == 0 or done:
+                    metrics.run(pkl, run_dir=submit_config.run_dir, num_gpus=submit_config.num_gpus, tf_config=tf_config)
+
+            save_total_time(submit_config.run_dir, total_time)
 
             # Update summaries and RunContext.
             metrics.update_autosummaries()
@@ -271,6 +295,7 @@ def training_loop(
 
     # Write final results.
     misc.save_pkl((G, D, Gs), os.path.join(submit_config.run_dir, 'network-final.pkl'))
+    save_total_time(submit_config.run_dir, ctx.get_time_since_start() + resume_time)
     summary_log.close()
 
     ctx.close()
