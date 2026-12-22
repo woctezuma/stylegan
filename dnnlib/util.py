@@ -383,7 +383,10 @@ def open_url(url: str, cache_dir: str = None, num_attempts: int = 10, verbose: b
                     if verbose:
                         print(" done")
                     break
-            except:
+            except (requests.exceptions.RequestException, IOError, UnicodeDecodeError) as e:
+                if isinstance(e, requests.exceptions.HTTPError) and e.response is not None \
+                        and 400 <= e.response.status_code < 500 and e.response.status_code != 429:
+                    raise
                 if not attempts_left:
                     if verbose:
                         print(" failed")
