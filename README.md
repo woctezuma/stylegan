@@ -77,6 +77,8 @@ For license information regarding the FFHQ dataset, please refer to the [Flickr-
 * One or more high-end NVIDIA GPUs with at least 11GB of DRAM. We recommend NVIDIA DGX-1 with 8 Tesla V100 GPUs.
 * NVIDIA driver 391.35 or newer, CUDA toolkit 9.0 or newer, cuDNN 7.3.1 or newer.
 
+Python dependencies are listed in [requirements.txt](./requirements.txt) and can be installed with `pip install -r requirements.txt`.
+
 ## Using pre-trained networks
 
 A minimal example of using a pre-trained StyleGAN generator is given in [pretrained_example.py](./pretrained_example.py). When executed, the script downloads a pre-trained StyleGAN generator from Google Drive and uses it to generate an image:
@@ -193,7 +195,7 @@ To obtain other datasets, including LSUN, please consult their corresponding pro
 
 Once the datasets are set up, you can train your own StyleGAN networks as follows:
 
-1. Edit [train.py](./train.py) to specify the dataset and training configuration by uncommenting or editing specific lines.
+1. Edit [train.py](./train.py) to specify the dataset and training configuration by uncommenting or editing specific lines. Dataset, resume, and metric settings can also be overridden in an uncommitted `config_local.py` (see [config_local.py.example](./config_local.py.example)).
 2. Run the training script with `python train.py`.
 3. The results are written to a newly created directory `results/<ID>-<DESCRIPTION>`.
 4. The training may take several days (or weeks) to complete, depending on the configuration.
@@ -208,6 +210,21 @@ Expected training times for the default configuration using Tesla V100 GPUs:
 | 2    | 21 days 22 hours | 13 days 7 hours  | 9 days 5 hours   |
 | 4    | 11 days 8 hours  | 7 days 0 hours   | 4 days 21 hours  |
 | 8    | 6 days 14 hours  | 4 days 10 hours  | 3 days 8 hours   |
+
+## Resuming training
+
+Resume settings live in `config_local.py` (gitignored) rather than in the committed sources:
+
+```python
+resume_run_id = 'results/00009-sgan-steam-1gpu' # Run ID or network pkl to resume from.
+resume_kimg = None  # None = derive training progress from the snapshot filename.
+resume_time = None  # None = read total_time.txt from the previous run dir.
+```
+
+- The training progress (kimg) is derived from the name of the snapshot that is actually loaded (e.g. `network-snapshot-003524.pkl` &rarr; 3524 kimg), so it cannot desync from the weights. If the snapshot filename has no numeric suffix (e.g. `network-final.pkl`), set `resume_kimg` explicitly.
+- Each run dir contains a `total_time.txt` file with the cumulative wallclock time in seconds, including previous runs. It is updated at every tick; seed it in an older run dir to preserve accounting from before this feature existed.
+- Only the network weights (`G`, `D`, `Gs`) are restored. Optimizer state (Adam moments) is not stored in snapshots, so a resumed run is not bit-exact relative to an uninterrupted one.
+- Network snapshots and metrics are decoupled: `network_snapshot_ticks` controls how often weights are saved, `metric_snapshot_ticks` how often metrics (e.g. FID) are evaluated.
 
 ## Evaluating quality and disentanglement
 

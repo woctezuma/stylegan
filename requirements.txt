@@ -1,0 +1,8 @@
+numpy>=1.14.3
+Pillow
+requests
+scipy
+scikit-learn
+six
+tensorboard
+tensorflow-gpu>=1.10.0,<2.0
