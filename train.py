@@ -33,7 +33,7 @@ if 1:
     submit_config = dnnlib.SubmitConfig()                                                  # Options for dnnlib.submit_run().
     tf_config     = {'rnd.np_random_seed': 1000}                                           # Options for tflib.init_tf().
 
-    # Dataset.
+    # Dataset (set train_dataset_tfrecord_dir in config_local.py, or uncomment one of the presets below).
     #desc += '-ffhq';     dataset = EasyDict(tfrecord_dir='ffhq');                 train.mirror_augment = True
     #desc += '-ffhq512';  dataset = EasyDict(tfrecord_dir='ffhq', resolution=512); train.mirror_augment = True
     #desc += '-ffhq256';  dataset = EasyDict(tfrecord_dir='ffhq', resolution=256); train.mirror_augment = True
@@ -41,7 +41,13 @@ if 1:
     #desc += '-bedroom';  dataset = EasyDict(tfrecord_dir='lsun-bedroom-full');    train.mirror_augment = False
     #desc += '-car';      dataset = EasyDict(tfrecord_dir='lsun-car-512x384');     train.mirror_augment = False
     #desc += '-cat';      dataset = EasyDict(tfrecord_dir='lsun-cat-full');        train.mirror_augment = False
-    desc += '-steam';      dataset = EasyDict(tfrecord_dir='stylegan');        train.mirror_augment = False
+    #desc += '-steam';    dataset = EasyDict(tfrecord_dir='stylegan');             train.mirror_augment = False
+    if config.train_dataset_tfrecord_dir is not None:
+        desc += config.train_desc_suffix
+        dataset = EasyDict(tfrecord_dir=config.train_dataset_tfrecord_dir)
+        if config.train_dataset_resolution is not None:
+            dataset.resolution = config.train_dataset_resolution
+        train.mirror_augment = config.train_mirror_augment
 
     # Number of GPUs.
     desc += '-1gpu'; submit_config.num_gpus = 1; sched.minibatch_base = 4; sched.minibatch_dict = {4: 128, 8: 128, 16: 128, 32: 64, 64: 32, 128: 16, 256: 8, 512: 4}
@@ -54,6 +60,12 @@ if 1:
     sched.lod_initial_resolution = 8
     sched.G_lrate_dict = {128: 0.0015, 256: 0.002, 512: 0.003, 1024: 0.003}
     sched.D_lrate_dict = EasyDict(sched.G_lrate_dict)
+
+    # Resume and metrics (override in config_local.py).
+    train.resume_run_id = config.resume_run_id
+    train.resume_kimg = config.resume_kimg
+    train.resume_time = config.resume_time
+    train.metric_snapshot_ticks = config.metric_snapshot_ticks
 
     # WGAN-GP loss for CelebA-HQ.
     #desc += '-wgangp'; G_loss = EasyDict(func_name='training.loss.G_wgan'); D_loss = EasyDict(func_name='training.loss.D_wgan_gp'); sched.G_lrate_dict = {k: min(v, 0.002) for k, v in sched.G_lrate_dict.items()}; sched.D_lrate_dict = EasyDict(sched.G_lrate_dict)

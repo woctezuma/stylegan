@@ -1,0 +1,17 @@
+# Example local configuration. Copy this file to config_local.py (which is
+# gitignored) and adjust the values to your setup. Anything defined in
+# config_local.py overrides the defaults in config.py.
+
+# Dataset.
+train_dataset_tfrecord_dir = 'stylegan'
+train_dataset_resolution = None # e.g. 256; None = full resolution.
+train_mirror_augment = False
+train_desc_suffix = '-steam'
+
+# Resume training.
+resume_run_id = 'results/00009-sgan-steam-1gpu' # Run ID or network pkl; None = start from scratch.
+resume_kimg = None # None = derive from the snapshot filename.
+resume_time = None # None = read total_time.txt from the previous run dir.
+
+# Metrics.
+metric_snapshot_ticks = 10 # Run metrics every N network snapshots.

@@ -1,0 +1,15 @@
+# Training artifacts (see config.py).
+results/
+datasets/
+cache/
+
+# Local configuration overrides.
+config_local.py
+
+# Python bytecode.
+__pycache__/
+*.py[cod]
+
+# Downloaded networks and datasets.
+*.pkl
+*.tfrecord
